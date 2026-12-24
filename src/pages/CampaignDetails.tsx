@@ -411,6 +411,26 @@ const CampaignDetails = () => {
                         <p className="text-xs text-gray-600 mt-1">
                             Durante este periodo de validación, la campaña no aparece en listados públicos ni permite recibir donaciones de terceros.
                         </p>
+                        {isAdmin && (
+                            <div className="mt-3 pt-2.5 border-t border-amber-200/80 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-amber-950">
+                                <span>
+                                    <strong>Organizador:</strong> {campaign.organizer?.name || '—'}
+                                </span>
+                                <span>
+                                    <strong>Teléfono celular:</strong>{' '}
+                                    {campaign.organizer?.phone ? (
+                                        <a href={`tel:${campaign.organizer.phone}`} className="font-bold text-emerald-800 underline">
+                                            {campaign.organizer.phone}
+                                        </a>
+                                    ) : (
+                                        <span className="text-red-700 font-semibold">No registrado</span>
+                                    )}
+                                </span>
+                                <span>
+                                    <strong>Correo:</strong> {campaign.organizer?.email || '—'}
+                                </span>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}

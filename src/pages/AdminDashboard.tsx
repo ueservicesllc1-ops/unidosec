@@ -39,7 +39,11 @@ import {
     ExternalLink,
     KeyRound,
     Copy,
+    Phone,
+    MapPin,
+    MessageCircle,
 } from 'lucide-react';
+import { formatWhatsAppUrl } from '../services/campaignService';
 import { ComplianceManagementView } from '../components/ComplianceManagementView';
 import {
     sendCampaignApprovalEmail,
@@ -327,6 +331,7 @@ const CampaignsView = ({ onOpenSettings }: { onOpenSettings?: () => void }) => {
     const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'active' | 'hidden'>('all');
     const [showDonationModal, setShowDonationModal] = useState(false);
     const [selectedCampaign, setSelectedCampaign] = useState<any>(null);
+    const [reviewCampaign, setReviewCampaign] = useState<any>(null);
     const [approvingId, setApprovingId] = useState<string | null>(null);
     const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
     const [approvalResultModal, setApprovalResultModal] = useState<{
@@ -605,7 +610,14 @@ const CampaignsView = ({ onOpenSettings }: { onOpenSettings?: () => void }) => {
                                             )}
                                         </div>
                                         <div className="max-w-[200px]">
-                                            <p className="text-sm font-bold text-gray-900 truncate">{camp.title}</p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setReviewCampaign(camp)}
+                                                className="text-left text-sm font-bold text-gray-900 hover:text-primary truncate block max-w-full transition-colors"
+                                                title="Ver detalles de la campaña para aprobación"
+                                            >
+                                                {camp.title}
+                                            </button>
                                             <p className="text-xs text-gray-500">{camp.category}</p>
                                         </div>
                                     </div>
@@ -615,6 +627,18 @@ const CampaignsView = ({ onOpenSettings }: { onOpenSettings?: () => void }) => {
                                     <p className="text-xs text-gray-500 truncate max-w-[180px]" title={camp.organizer?.email}>
                                         {camp.organizer?.email || camp.organizer?.city}
                                     </p>
+                                    {camp.organizer?.phone ? (
+                                        <a
+                                            href={`tel:${camp.organizer.phone}`}
+                                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 mt-0.5"
+                                            title="Teléfono celular del organizador"
+                                        >
+                                            <Phone className="w-3 h-3 shrink-0" />
+                                            <span>{camp.organizer.phone}</span>
+                                        </a>
+                                    ) : (
+                                        <p className="text-[11px] text-gray-400 italic mt-0.5">Sin celular</p>
+                                    )}
                                     {camp.organizer?.email && camp.organizer?.city && (
                                         <p className="text-[10px] text-gray-400">{camp.organizer?.city}</p>
                                     )}
@@ -647,6 +671,14 @@ const CampaignsView = ({ onOpenSettings }: { onOpenSettings?: () => void }) => {
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                     <div className="flex items-center justify-end space-x-1">
+                                        <button
+                                            onClick={() => setReviewCampaign(camp)}
+                                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold transition flex items-center gap-1 mr-1"
+                                            title="Ver detalles completos y teléfono celular para aprobar"
+                                        >
+                                            <FileText className="w-3.5 h-3.5" />
+                                            Detalles
+                                        </button>
                                         {camp.status === 'pending' && (
                                             <button
                                                 onClick={() => handleStatus(camp, 'approved')}
@@ -744,6 +776,217 @@ const CampaignsView = ({ onOpenSettings }: { onOpenSettings?: () => void }) => {
                     }}
                 />
             )}
+
+            {/* Modal de Detalles de Campaña para Revisión y Aprobación */}
+            {reviewCampaign && (() => {
+                const orgPhone = reviewCampaign.organizer?.phone || '';
+                const waUrl = orgPhone ? formatWhatsAppUrl(orgPhone) : null;
+                return (
+                    <div
+                        className="fixed inset-0 z-[240] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+                        onClick={(e) => e.target === e.currentTarget && setReviewCampaign(null)}
+                    >
+                        <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col border border-gray-100">
+                            {/* Header */}
+                            <div className="bg-slate-900 px-6 py-5 text-white flex items-start justify-between gap-4">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                                            reviewCampaign.status === 'pending'
+                                                ? 'bg-amber-400 text-amber-950'
+                                                : reviewCampaign.status === 'active' || reviewCampaign.status === 'approved'
+                                                ? 'bg-emerald-500 text-white'
+                                                : 'bg-slate-600 text-slate-100'
+                                        }`}>
+                                            {reviewCampaign.status === 'pending' ? 'Pendiente de Aprobación' : reviewCampaign.status === 'approved' || reviewCampaign.status === 'active' ? 'Aprobada' : reviewCampaign.status}
+                                        </span>
+                                        <span className="text-xs text-slate-300 font-semibold">{reviewCampaign.category}</span>
+                                    </div>
+                                    <h3 className="text-lg font-black leading-snug">{reviewCampaign.title}</h3>
+                                </div>
+                                <button
+                                    onClick={() => setReviewCampaign(null)}
+                                    className="p-1.5 hover:bg-white/10 rounded-full transition shrink-0"
+                                >
+                                    <X className="w-5 h-5 text-white" />
+                                </button>
+                            </div>
+
+                            {/* Body */}
+                            <div className="p-6 overflow-y-auto space-y-5 flex-1">
+                                {/* Datos del Organizador + Teléfono Celular */}
+                                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
+                                    <div className="flex items-center justify-between flex-wrap gap-2">
+                                        <h4 className="text-xs font-black uppercase tracking-wider text-emerald-900">
+                                            Datos de Contacto del Organizador
+                                        </h4>
+                                        {reviewCampaign.termsAccepted && (
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">
+                                                <ShieldCheck className="w-3.5 h-3.5" />
+                                                Términos {reviewCampaign.termsVersion || 'aceptados'}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                                        <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                                            <p className="text-[11px] font-bold uppercase text-gray-400">Nombre completo</p>
+                                            <p className="font-bold text-gray-900 mt-0.5">{reviewCampaign.organizer?.name || '—'}</p>
+                                        </div>
+
+                                        <div className="bg-white rounded-xl p-3 border-2 border-emerald-300 shadow-sm">
+                                            <p className="text-[11px] font-bold uppercase text-emerald-700 flex items-center gap-1">
+                                                <Phone className="w-3.5 h-3.5" />
+                                                Teléfono Celular
+                                            </p>
+                                            {orgPhone ? (
+                                                <div className="mt-1 flex items-center justify-between gap-2 flex-wrap">
+                                                    <a
+                                                        href={`tel:${orgPhone}`}
+                                                        className="font-black text-base text-gray-900 hover:text-primary transition"
+                                                    >
+                                                        {orgPhone}
+                                                    </a>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                navigator.clipboard.writeText(orgPhone);
+                                                                alert('Teléfono celular copiado al portapapeles.');
+                                                            }}
+                                                            className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition"
+                                                            title="Copiar teléfono"
+                                                        >
+                                                            <Copy className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        {waUrl && (
+                                                            <a
+                                                                href={waUrl}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-bold transition"
+                                                                title="Contactar por WhatsApp"
+                                                            >
+                                                                <MessageCircle className="w-3.5 h-3.5" />
+                                                                WhatsApp
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <p className="text-xs text-red-600 font-semibold mt-1">No registrado</p>
+                                            )}
+                                        </div>
+
+                                        <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                                            <p className="text-[11px] font-bold uppercase text-gray-400">Correo electrónico</p>
+                                            <p className="font-semibold text-gray-800 mt-0.5 break-all">{reviewCampaign.organizer?.email || '—'}</p>
+                                        </div>
+
+                                        <div className="bg-white rounded-xl p-3 border border-emerald-100">
+                                            <p className="text-[11px] font-bold uppercase text-gray-400">Ciudad</p>
+                                            <p className="font-semibold text-gray-800 mt-0.5 flex items-center gap-1">
+                                                <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                                                {reviewCampaign.organizer?.city || '—'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Imagen y Métricas */}
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+                                    {reviewCampaign.imageUrl && (
+                                        <div className="sm:col-span-1 rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 aspect-video sm:aspect-square">
+                                            <img src={reviewCampaign.imageUrl} alt={reviewCampaign.title} className="w-full h-full object-cover" />
+                                        </div>
+                                    )}
+                                    <div className={`${reviewCampaign.imageUrl ? 'sm:col-span-2' : 'sm:col-span-3'} space-y-3`}>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                                <p className="text-[11px] font-bold uppercase text-gray-400">Meta solicitada</p>
+                                                <p className="text-lg font-black text-gray-900">${(reviewCampaign.goal || 0).toLocaleString()}</p>
+                                            </div>
+                                            <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+                                                <p className="text-[11px] font-bold uppercase text-gray-400">Recaudado actual</p>
+                                                <p className="text-lg font-black text-emerald-700">${(reviewCampaign.currentAmount || 0).toLocaleString()}</p>
+                                            </div>
+                                        </div>
+                                        <div className="p-3.5 bg-gray-50 rounded-xl border border-gray-100">
+                                            <p className="text-[11px] font-bold uppercase text-gray-400 mb-1">Historia / Descripción</p>
+                                            <p className="text-sm text-gray-700 whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto">
+                                                {reviewCampaign.description || 'Sin descripción.'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {reviewCampaign.additionalImages && reviewCampaign.additionalImages.length > 0 && (
+                                    <div>
+                                        <p className="text-xs font-bold uppercase text-gray-400 mb-2">Galería adjunta ({reviewCampaign.additionalImages.length})</p>
+                                        <div className="grid grid-cols-4 gap-2">
+                                            {reviewCampaign.additionalImages.map((imgUrl: string, idx: number) => (
+                                                <a key={idx} href={imgUrl} target="_blank" rel="noopener noreferrer" className="aspect-square rounded-xl overflow-hidden border border-gray-200 block">
+                                                    <img src={imgUrl} alt={`Galería ${idx + 1}`} className="w-full h-full object-cover hover:scale-105 transition" />
+                                                </a>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Footer */}
+                            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between flex-wrap gap-3">
+                                <Link
+                                    to={`/campaign/${reviewCampaign.id}`}
+                                    target="_blank"
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600 hover:text-primary transition"
+                                >
+                                    <ExternalLink className="w-4 h-4" />
+                                    Abrir página pública
+                                </Link>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setReviewCampaign(null)}
+                                        className="px-4 py-2 rounded-xl bg-white border border-gray-200 text-gray-700 text-xs font-bold hover:bg-gray-100 transition"
+                                    >
+                                        Cerrar
+                                    </button>
+                                    {reviewCampaign.status !== 'hidden' && (
+                                        <button
+                                            type="button"
+                                            onClick={async () => {
+                                                const target = reviewCampaign;
+                                                setReviewCampaign(null);
+                                                await handleStatus(target, 'hidden');
+                                            }}
+                                            className="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition flex items-center gap-1.5"
+                                        >
+                                            <XCircle className="w-4 h-4" />
+                                            Ocultar
+                                        </button>
+                                    )}
+                                    {reviewCampaign.status !== 'approved' && reviewCampaign.status !== 'active' && (
+                                        <button
+                                            type="button"
+                                            disabled={approvingId === reviewCampaign.id}
+                                            onClick={async () => {
+                                                const target = reviewCampaign;
+                                                setReviewCampaign(null);
+                                                await handleStatus(target, 'approved');
+                                            }}
+                                            className="px-5 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                                        >
+                                            <CheckCircle className="w-4 h-4" />
+                                            Aprobar Campaña
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
 
             {/* Modal de Confirmación de Aprobación + Correo y Links de Redes Sociales */}
             {approvalResultModal && (
@@ -1148,8 +1391,30 @@ const UsersView = () => {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const data = await getAllUsers();
-            setUsers(data);
+            const [usersData, campaignsData] = await Promise.all([
+                getAllUsers(),
+                getAllCampaigns().catch(() => [])
+            ]);
+
+            // Mapa de respaldo con teléfonos registrados en campañas por uid o email
+            const phoneByUid: Record<string, string> = {};
+            const phoneByEmail: Record<string, string> = {};
+            (campaignsData as any[]).forEach((camp) => {
+                const phone = camp?.organizer?.phone;
+                if (!phone) return;
+                const uid = camp.userId || camp.organizerId || camp.organizer?.uid;
+                const email = camp.organizer?.email?.trim().toLowerCase();
+                if (uid && !phoneByUid[uid]) phoneByUid[uid] = phone;
+                if (email && !phoneByEmail[email]) phoneByEmail[email] = phone;
+            });
+
+            const enrichedUsers = (usersData as any[]).map((u) => {
+                const emailKey = u.email?.trim().toLowerCase();
+                const resolvedPhone = u.phone || (u.uid ? phoneByUid[u.uid] : '') || (emailKey ? phoneByEmail[emailKey] : '') || '';
+                return { ...u, resolvedPhone };
+            });
+
+            setUsers(enrichedUsers);
         } catch (error) {
             console.error(error);
         } finally {
@@ -1189,6 +1454,7 @@ const UsersView = () => {
                         <tr>
                             <th className="px-6 py-4">Usuario</th>
                             <th className="px-6 py-4">Email</th>
+                            <th className="px-6 py-4">Teléfono Celular</th>
                             <th className="px-6 py-4 text-center">Verificación de Retiro</th>
                             <th className="px-6 py-4">Última Conexión</th>
                             <th className="px-6 py-4">UID</th>
@@ -1196,7 +1462,10 @@ const UsersView = () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
-                        {users.map((user) => (
+                        {users.map((user) => {
+                            const userPhone = user.resolvedPhone || user.phone || '';
+                            const userWaUrl = userPhone ? formatWhatsAppUrl(userPhone) : null;
+                            return (
                             <tr key={user.uid} className="hover:bg-gray-50/50 transition-colors">
                                 <td className="px-6 py-4">
                                     <div className="flex items-center space-x-3">
@@ -1213,6 +1482,33 @@ const UsersView = () => {
                                     </div>
                                 </td>
                                 <td className="px-6 py-4 text-sm text-gray-600">{user.email}</td>
+                                <td className="px-6 py-4 text-sm">
+                                    {userPhone ? (
+                                        <div className="flex items-center gap-2">
+                                            <a
+                                                href={`tel:${userPhone}`}
+                                                className="inline-flex items-center gap-1.5 font-semibold text-gray-800 hover:text-primary transition"
+                                                title="Llamar al usuario"
+                                            >
+                                                <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                                <span>{userPhone}</span>
+                                            </a>
+                                            {userWaUrl && (
+                                                <a
+                                                    href={userWaUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="p-1 rounded-md bg-green-50 text-green-700 hover:bg-green-100 transition"
+                                                    title="Abrir chat de WhatsApp"
+                                                >
+                                                    <MessageCircle className="w-3.5 h-3.5" />
+                                                </a>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <span className="text-xs text-gray-400 italic">No registrado</span>
+                                    )}
+                                </td>
                                 <td className="px-6 py-4 text-center">
                                     <div className="flex items-center justify-center gap-1.5 flex-wrap">
                                         {user.verification_id_card_url ? (
@@ -1263,7 +1559,8 @@ const UsersView = () => {
                                     </div>
                                 </td>
                             </tr>
-                        ))}
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>

@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react';
-import { Camera, Upload, Loader2, ChevronRight, User, Heart, Image as ImageIcon, CheckCircle2, Clock, ShieldCheck, ExternalLink } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Camera, Upload, Loader2, ChevronRight, User, Heart, Image as ImageIcon, CheckCircle2, Clock, ShieldCheck, ExternalLink, Phone, AlertCircle } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
-import { createCampaign, uploadImage } from '../services/campaignService';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
+import { createCampaign, uploadImage, validateMobilePhone } from '../services/campaignService';
 import { useAuth } from '../context/AuthContext';
 import { CURRENT_TERMS_VERSION, TERMS_ACCEPTANCE_DECLARATION } from '../services/termsService';
 
@@ -13,7 +15,9 @@ const StartCampaign = () => {
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [createdCampaignId, setCreatedCampaignId] = useState<string | null>(null);
     const [acceptedTerms, setAcceptedTerms] = useState(false);
+    const [phoneTouched, setPhoneTouched] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const phoneInputRef = useRef<HTMLInputElement>(null);
 
     const [formData, setFormData] = useState({
         title: '',
@@ -28,6 +32,26 @@ const StartCampaign = () => {
         organizerCity: 'Quito',
         organizerAddress: ''
     });
+
+    // Precargar teléfono del perfil si ya fue registrado previamente
+    useEffect(() => {
+        if (!user?.uid) return;
+        let cancelled = false;
+        getDoc(doc(db, 'users', user.uid))
+            .then((snap) => {
+                if (cancelled || !snap.exists()) return;
+                const savedPhone = snap.data()?.phone;
+                if (savedPhone) {
+                    setFormData((prev) => (prev.organizerPhone ? prev : { ...prev, organizerPhone: savedPhone }));
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.uid]);
+
+    const phoneValidation = validateMobilePhone(formData.organizerPhone);
 
     const [galleryImages, setGalleryImages] = useState<File[]>([]);
     const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
@@ -71,6 +95,14 @@ const StartCampaign = () => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        const phoneCheck = validateMobilePhone(formData.organizerPhone);
+        if (!phoneCheck.valid) {
+            setPhoneTouched(true);
+            alert(phoneCheck.error || "Por favor ingresa un número de teléfono celular válido.");
+            phoneInputRef.current?.focus();
+            return;
+        }
 
         const goalNum = Number(formData.goal);
         if (isNaN(goalNum) || goalNum <= 0) {
@@ -122,7 +154,7 @@ const StartCampaign = () => {
                 organizer: {
                     name: formData.organizerName,
                     email: formData.organizerEmail,
-                    phone: formData.organizerPhone,
+                    phone: phoneCheck.cleaned,
                     city: formData.organizerCity,
                     address: formData.organizerAddress,
                     uid: user?.uid
@@ -195,15 +227,50 @@ const StartCampaign = () => {
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold text-gray-700 mb-2">Teléfono</label>
-                                    <input
-                                        type="tel"
-                                        required
-                                        className="w-full px-5 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
-                                        placeholder="099..."
-                                        value={formData.organizerPhone}
-                                        onChange={(e) => setFormData({ ...formData, organizerPhone: e.target.value })}
-                                    />
+                                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                                        Teléfono celular <span className="text-red-500">*</span>
+                                    </label>
+                                    <div className="relative">
+                                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                            <Phone className={`h-4 w-4 ${phoneTouched && !phoneValidation.valid ? 'text-red-500' : phoneValidation.valid ? 'text-emerald-600' : 'text-gray-400'}`} />
+                                        </div>
+                                        <input
+                                            ref={phoneInputRef}
+                                            type="tel"
+                                            inputMode="tel"
+                                            required
+                                            maxLength={20}
+                                            className={`w-full pl-11 pr-4 py-3 rounded-xl border bg-gray-50 focus:bg-white focus:ring-2 transition-all duration-200 ${
+                                                phoneTouched && !phoneValidation.valid
+                                                    ? 'border-red-400 focus:ring-red-200 focus:border-red-500'
+                                                    : phoneValidation.valid
+                                                    ? 'border-emerald-400 focus:ring-emerald-200 focus:border-emerald-500'
+                                                    : 'border-gray-200 focus:ring-primary/20 focus:border-primary'
+                                            }`}
+                                            placeholder="0991234567"
+                                            value={formData.organizerPhone}
+                                            onBlur={() => setPhoneTouched(true)}
+                                            onChange={(e) => {
+                                                const filtered = e.target.value.replace(/[^+\d\s\-().]/g, '');
+                                                setFormData({ ...formData, organizerPhone: filtered });
+                                            }}
+                                        />
+                                    </div>
+                                    {phoneTouched && !phoneValidation.valid ? (
+                                        <p className="mt-1.5 text-xs text-red-600 font-medium flex items-start gap-1">
+                                            <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                            <span>{phoneValidation.error}</span>
+                                        </p>
+                                    ) : phoneValidation.valid ? (
+                                        <p className="mt-1.5 text-xs text-emerald-600 font-medium flex items-center gap-1">
+                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Número celular válido</span>
+                                        </p>
+                                    ) : (
+                                        <p className="mt-1.5 text-xs text-gray-400">
+                                            Obligatorio. Ej: 0991234567 o +593 99 123 4567
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         </div>

@@ -397,6 +397,12 @@ const UserProfile = () => {
                   <p className="mt-1 font-bold text-gray-900">{user.email}</p>
                 </div>
                 <div>
+                  <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">Teléfono celular</label>
+                  <p className="mt-1 font-bold text-gray-900">
+                    {userDocData?.phone || userCampaigns.find(c => c.organizer?.phone)?.organizer?.phone || "No registrado"}
+                  </p>
+                </div>
+                <div>
                   <label className="text-xs font-bold text-gray-500 uppercase tracking-wide">ID de usuario</label>
                   <p className="mt-1 text-xs text-gray-400 font-mono">{user.uid}</p>
                 </div>
